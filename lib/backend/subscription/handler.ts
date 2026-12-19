@@ -487,7 +487,9 @@ export async function handleSubRequest(
             'v2ray',
             'quanx',
             'shadowrocket',
-            'uri'
+            'uri',
+            'xray',
+            'json'
         ];
         for (const format of supportedFormats) {
             if (url.searchParams.has(format)) {
@@ -574,7 +576,8 @@ export async function handleSubRequest(
         const isInternalFetch = url.searchParams.get('_internal') === 'true';
 
         // 基础格式（v2ray, base64, uri）始终强制使用内置转换，避免外部 API 不支持新协议（如 vless, hy2）导致节点丢失
-        const simpleTargets = ['v2ray', 'base64', 'uri'];
+        // Xray JSON / 原始 JSON 导出同样必须走内置转换（外部 API 不认识这些格式）
+        const simpleTargets = ['v2ray', 'base64', 'uri', 'xray', 'json'];
         const isSimpleTarget = simpleTargets.includes(targetFormat.toLowerCase());
 
         if (
@@ -629,12 +632,19 @@ export async function handleSubRequest(
                 });
             }
             convertedContent = await convert(combinedNodes, targetFormat, {
-                filename: subName
+                filename: subName,
+                // Xray JSON / 原始 JSON 订阅始终输出 outbounds 数组（Xray 模式额外带 inbounds 完整配置），
+                // 避免单节点时退化为裸出站对象导致客户端导入失败
+                ...(targetFormat.toLowerCase() === 'xray' || targetFormat.toLowerCase() === 'json'
+                    ? { outbounds: true }
+                    : {})
             });
         }
 
         const responseHeaders = new Headers({
-            'Content-Type': 'text/plain; charset=utf-8',
+            'Content-Type': /xray|json/i.test(targetFormat)
+                ? 'application/json; charset=utf-8'
+                : 'text/plain; charset=utf-8',
             'Content-Disposition': `inline; filename*=utf-8''${encodeURIComponent(subName)}`,
             'Cache-Control': 'no-store, no-cache'
         });

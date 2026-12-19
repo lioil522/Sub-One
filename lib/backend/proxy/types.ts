@@ -63,6 +63,7 @@ export type PlatformType =
     | 'QuantumultX'
     | 'Shadowrocket'
     | 'URI'
+    | 'Xray'
     | 'JSON';
 
 // ============================================================================

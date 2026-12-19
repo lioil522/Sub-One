@@ -299,6 +299,59 @@ export async function fetchNodeCount(
     }
 }
 
+// ==================== 节点格式转换 ====================
+
+export interface ConvertNodesOptions {
+    /** 仅输出单个出站对象（Xray 单节点导出） */
+    single?: boolean;
+    /** 输出完整客户端配置（包含 log / inbounds / outbounds） */
+    outbounds?: boolean;
+    filename?: string;
+}
+
+export interface ConvertNodesResult {
+    success: boolean;
+    content?: string;
+    error?: string;
+}
+
+/**
+ * 调用后端转换引擎，将节点（或原始文本内容）转换为目标客户端格式。
+ * 目标示例：'Xray'（标准 Xray 出站 JSON）、'JSON'（原始导入 JSON）、'URI'、'ClashMeta' 等。
+ */
+export async function convertNodes(
+    input: { nodes?: unknown[]; content?: string },
+    target: string,
+    options: ConvertNodesOptions = {}
+): Promise<ConvertNodesResult> {
+    try {
+        const response = await apiFetch('/api/convert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...input, target, ...options })
+        });
+
+        if (!response.ok) {
+            const errorData = (await response.json().catch(() => ({}))) as {
+                message?: string;
+                error?: string;
+            };
+            return {
+                success: false,
+                error: errorData.message || errorData.error || `HTTP ${response.status}`
+            };
+        }
+
+        return { success: true, content: await response.text() };
+    } catch (error) {
+        console.error('Failed to convert nodes:', error);
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : i18n.global.t('common.api.networkError')
+        };
+    }
+}
+
 // ==================== 配置管理 ====================
 
 /**

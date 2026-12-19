@@ -5,6 +5,7 @@ import { Base64 } from 'js-base64';
 
 import type { ConvertOptions, ProxyNode } from '../types';
 import { getWireGuardAddressWithCIDR, normalizeReserved } from '../utils';
+import { extractExtraFromOpts } from '../xhttp';
 import { BaseConverter } from './base';
 
 export class URIConverter extends BaseConverter {
@@ -522,6 +523,10 @@ export class URIConverter extends BaseConverter {
             if (xopts.mode) params.set('mode', xopts.mode);
             if (xopts.path) params.set('path', Array.isArray(xopts.path) ? xopts.path[0] : xopts.path);
             if (xopts.host) params.set('host', Array.isArray(xopts.host) ? xopts.host[0] : xopts.host);
+            const extraFromOpts = extractExtraFromOpts(xopts);
+            if (extraFromOpts && !params.has('extra')) {
+                params.set('extra', JSON.stringify(extraFromOpts));
+            }
         }
 
         if ((node as any).httpupgrade && opts) {
@@ -643,6 +648,11 @@ export class URIConverter extends BaseConverter {
             if (xopts.mode) params.set('mode', xopts.mode);
             if (xopts.path) params.set('path', Array.isArray(xopts.path) ? xopts.path[0] : xopts.path);
             if (xopts.host) params.set('host', Array.isArray(xopts.host) ? xopts.host[0] : xopts.host);
+            // 扩展混淆参数（x-padding-* / session-* / xmux 等）回写到 URI extra JSON
+            const extraFromOpts = extractExtraFromOpts(xopts);
+            if (extraFromOpts) {
+                params.set('extra', JSON.stringify(extraFromOpts));
+            }
         }
 
         // 3. packetEncoding ( parity: emit packetEncoding and omit udp=1 when packetEncoding is resolved)
@@ -732,7 +742,9 @@ export class URIConverter extends BaseConverter {
         if (node._mode && !params.has('mode')) {
             params.set('mode', node._mode);
         }
-        if (node._extra) {
+        if (params.has('extra')) {
+            // 已由 xhttp-opts 生成（含全部扩展参数）
+        } else if (node._extra) {
             const extra = typeof node._extra === 'string' ? node._extra : JSON.stringify(node._extra);
             params.set('extra', extra);
         }

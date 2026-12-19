@@ -66,6 +66,16 @@ const exportOptions = [
     },
     { name: 'V2Ray', format: 'v2ray', icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4' },
     {
+        name: 'Xray JSON',
+        format: 'xray',
+        icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'
+    },
+    {
+        name: t('widgets.profile.exportModal.rawJson'),
+        format: 'json',
+        icon: 'M4 6h16M4 10h16M4 14h10M4 18h7'
+    },
+    {
         name: 'URI',
         format: 'uri',
         icon: 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1'

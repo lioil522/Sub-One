@@ -8,6 +8,7 @@ import { Base64 } from 'js-base64';
 
 import type { ProxyNode } from '../types';
 import { isIPv4, isIPv6, isPresent, normalizeReserved, parsePort, parseSpeed, randomId } from '../utils';
+import { applyXhttpExtra } from '../xhttp';
 
 /**
  * 解析 URL 查询参数（正确处理值中含 = 的情况）
@@ -436,6 +437,10 @@ export function parseTrojan(uri: string): ProxyNode | null {
                     path: params.path ? decodeURIComponent(params.path as string) : '/',
                     host: params.host ? decodeURIComponent(params.host as string) : ''
                 };
+                if (params.extra) {
+                    proxy._extra = params.extra;
+                    applyXhttpExtra(proxy as Record<string, any>, params.extra);
+                }
             } else if (proxy.network && ['ws', 'h2'].includes(proxy.network)) {
                 proxy[`${proxy.network}-opts`] = {
                     path: params.path ? decodeURIComponent(params.path as string) : '/',
@@ -699,6 +704,10 @@ export function parseVMess(uri: string): ProxyNode | null {
                 path: params.path || '/',
                 host: params.host || ''
             };
+            if (params.extra) {
+                proxy._extra = params.extra;
+                applyXhttpExtra(proxy as Record<string, any>, params.extra);
+            }
         }
 
         if (proxy.network) {
@@ -973,16 +982,18 @@ export function parseVLESS(uri: string): ProxyNode | null {
             }
 
             // Extra fields
-            if (params.extra) proxy._extra = params.extra;
-            if (params.mode) proxy._mode = params.mode;
-            if (params.pqv) proxy._pqv = params.pqv;
-
             if (Object.keys(opts).length > 0) {
                 proxy['reality-opts'] = opts;
                 proxy.tls = true;
                 params.security = 'reality';
             }
         }
+
+        // extra / mode / pqv 在 VLESS URI 中并非 Reality 专属（XHTTP 的 TLS 节点同样携带），
+        // 必须无条件解析，否则会出现“导入成功但 XHTTP 混淆参数全丢”。
+        if (params.extra) proxy._extra = params.extra;
+        if (params.mode) proxy._mode = params.mode;
+        if (params.pqv) proxy._pqv = params.pqv;
 
         // Clean up empty reality-opts
         if (proxy['reality-opts'] && Object.keys(proxy['reality-opts']).length === 0) {
@@ -1100,6 +1111,11 @@ export function parseVLESS(uri: string): ProxyNode | null {
                 const existing = proxy[`${proxy.network}-opts`] || {};
                 proxy[`${proxy.network}-opts`] = { ...existing, ...opts };
             }
+        }
+
+        // 将 extra JSON 展开进 xhttp-opts（camelCase -> kebab-case），保证 URI 往返无损
+        if (proxy.network === 'xhttp' && proxy._extra) {
+            applyXhttpExtra(proxy as Record<string, any>, proxy._extra);
         }
 
         return proxy as ProxyNode;

@@ -179,6 +179,8 @@ export default {
                 "selectAll": "Select All",
                 "invertSelection": "Invert Selection",
                 "clearSelection": "Clear Selection",
+                "exportXray": "Export Xray JSON",
+                "exportJson": "Export Raw JSON",
                 "cancel": "Cancel"
             },
             "bulk": {
@@ -428,8 +430,16 @@ export default {
             "menus": {
                 "autoSort": "Auto Sort",
                 "deduplicate": "Deduplicate",
+                "exportXray": "Export Xray JSON",
+                "exportJson": "Export Raw JSON",
                 "batchDelete": "Batch Delete",
                 "clearAll": "Clear All"
+            },
+            "batchMode": "Batch Operation Mode",
+            "export": {
+                "noNodes": "No nodes to export",
+                "success": "Exported {count} nodes",
+                "fail": "Export failed: {msg}"
             },
             "clearAllModal": {
                 "title": "Confirm Clear Nodes",
@@ -630,6 +640,7 @@ export default {
                 "title": "Export Subscription",
                 "tokenHint": "Please ensure <strong>Profile Share Token</strong> is configured in settings, otherwise the link will be inaccessible.",
                 "copyLink": "Copy Link",
+                "rawJson": "Raw JSON",
                 "cancel": "Cancel"
             }
         },

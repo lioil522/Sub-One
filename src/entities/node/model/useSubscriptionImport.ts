@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue';
 
 import type { Node } from '@/common/types/index';
-import { parseImportText } from '@/common/utils/importer';
+import { isJsonConfigText, parseImportText } from '@/common/utils/importer';
 
 import { useToastStore } from '@/stores/useNotificationStore';
 import i18n from '@/i18n';
@@ -142,6 +142,35 @@ export function useSubscriptionImport(
             try {
                 new URL(rawUrl);
             } catch {
+                // URL 框中粘贴了 JSON 配置（Xray / sing-box 等）：交给后端解析
+                if (isJsonConfigText(rawUrl)) {
+                    isLoading.value = true;
+                    try {
+                        const response = await fetch('/api/node_count', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                content: rawUrl,
+                                returnNodes: true
+                            })
+                        });
+                        if (!response.ok) {
+                            const errorData = (await response.json()) as any;
+                            throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                        }
+                        await _processParseResponse(
+                            await response.json(),
+                            i18n.global.t('entities.subscription.actions.import')
+                        );
+                    } catch (error: unknown) {
+                        console.error('Import failed:', error);
+                        const msg = error instanceof Error ? error.message : String(error);
+                        errorMessage.value = i18n.global.t('entities.node.import.importFailedMsg', { msg });
+                    } finally {
+                        isLoading.value = false;
+                    }
+                    return;
+                }
                 errorMessage.value = i18n.global.t('entities.node.import.invalidUrl');
                 return;
             }

@@ -178,6 +178,8 @@ export default {
                 "selectAll": "全选",
                 "invertSelection": "反选",
                 "clearSelection": "清空选择",
+                "exportXray": "导出 Xray JSON",
+                "exportJson": "导出原始 JSON",
                 "cancel": "取消"
             },
             "bulk": {
@@ -405,8 +407,16 @@ export default {
             "menus": {
                 "autoSort": "一键排序",
                 "deduplicate": "一键去重",
+                "exportXray": "导出 Xray JSON",
+                "exportJson": "导出原始 JSON",
                 "batchDelete": "批量删除",
                 "clearAll": "清空所有"
+            },
+            "batchMode": "批量操作模式",
+            "export": {
+                "noNodes": "没有可导出的节点",
+                "success": "已导出 {count} 个节点",
+                "fail": "导出失败：{msg}"
             },
             "clearAllModal": {
                 "title": "确认清空节点",
@@ -630,6 +640,7 @@ export default {
                 "title": "导出订阅",
                 "tokenHint": "请确保已在设置中配置了 <strong>订阅组分享 Token</strong>，否则链接无法访问。",
                 "copyLink": "复制链接",
+                "rawJson": "原始 JSON",
                 "cancel": "取消"
             }
         },

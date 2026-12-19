@@ -115,6 +115,20 @@ export function createNode(url: string, name?: string): Node {
 // ==================== 文本解析函数 ====================
 
 /**
+ * 判断文本是否为 JSON 配置（Xray / sing-box / SIP008 等）
+ */
+export function isJsonConfigText(text: string): boolean {
+    const trimmed = (text || '').trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return false;
+    try {
+        JSON.parse(trimmed);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * 解析导入文本为订阅和节点列表
  *
  * 说明：
@@ -138,6 +152,18 @@ export function parseImportText(importText: string): ImportResult {
     }
 
     let rawText = importText.trim();
+
+    // JSON 内容（Xray / sing-box / SIP008 / Clash JSON）不能按行拆分成 URI，
+    // 必须整体交给后端解析器，否则会被逐行忽略导致“导入 0 个节点”。
+    if (rawText.startsWith('{') || rawText.startsWith('[')) {
+        try {
+            JSON.parse(rawText);
+            // 是合法 JSON：不在此处拆行解析，返回空结果，让调用方走后端 /api/node_count
+            return { subs: newSubs, nodes: newNodes };
+        } catch {
+            // 不是 JSON，继续按文本解析
+        }
+    }
 
     // 检查输入是否为 Base64 编码（机场常见订阅输出）
     if (!HTTP_REGEX.test(rawText) && !NODE_PROTOCOL_REGEX.test(rawText)) {

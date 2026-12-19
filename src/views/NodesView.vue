@@ -10,6 +10,7 @@ import { usePagination } from '@/common/hooks/usePagination';
 import { useTabActionTrigger } from '@/common/hooks/useTabActionTrigger';
 import type { Node } from '@/common/types/index';
 import { getProtocol, getProtocolInfo } from '@/common/utils/protocols';
+import { convertNodes } from '@/common/utils/api';
 import { copyToClipboard } from '@/common/utils/utils';
 import BatchActionToolbar from '@/common/ui/BatchActionToolbar.vue';
 import ConfirmModal from '@/common/ui/ConfirmModal.vue';
@@ -221,7 +222,9 @@ watch(selectedProtocol, () => {
 const nodesMoreMenuItems = computed(() => [
     { key: 'auto-sort', label: t('views.nodes.menus.autoSort') },
     { key: 'deduplicate', label: t('views.nodes.menus.deduplicate') },
-    { key: 'batch-delete', label: t('views.nodes.menus.batchDelete') },
+    { key: 'export-xray', label: t('views.nodes.menus.exportXray'), dividerBefore: true },
+    { key: 'export-json', label: t('views.nodes.menus.exportJson') },
+    { key: 'batch-delete', label: t('views.nodes.menus.batchDelete'), dividerBefore: true },
     { key: 'clear-all', label: t('views.nodes.menus.clearAll'), danger: true, dividerBefore: true }
 ]);
 
@@ -266,12 +269,69 @@ const deleteSelected = async () => {
     });
 };
 
+/** 触发浏览器下载文本文件 */
+const downloadTextFile = (content: string, filename: string, mime = 'application/json') => {
+    const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
+/**
+ * 导出节点为 Xray JSON 或原始 JSON。
+ * @param format 'xray' 标准 Xray 出站配置；'json' 保留导入时的原始结构
+ * @param nodes 不传则导出全部手动节点
+ */
+const exportNodes = async (format: 'xray' | 'json', nodes?: Node[]) => {
+    const list = nodes && nodes.length > 0 ? nodes : manualNodes.value || [];
+    if (list.length === 0) {
+        toastStore.showToast(t('views.nodes.export.noNodes'), 'warning');
+        return;
+    }
+
+    const target = format === 'xray' ? 'Xray' : 'JSON';
+    const result = await convertNodes({ nodes: list as unknown[] }, target, {
+        // 多节点输出完整 Xray 客户端配置（outbounds 数组）
+        outbounds: format === 'xray' ? list.length > 1 : false
+    });
+
+    if (!result.success || !result.content) {
+        toastStore.showToast(
+            t('views.nodes.export.fail', { msg: result.error || '' }),
+            'error'
+        );
+        return;
+    }
+
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const prefix = format === 'xray' ? 'sub-one-xray' : 'sub-one-raw-json';
+    downloadTextFile(result.content, `${prefix}-${stamp}.json`);
+    toastStore.showToast(t('views.nodes.export.success', { count: list.length }), 'success');
+};
+
+const exportSelectedNodes = async (format: 'xray' | 'json') => {
+    const ids = new Set(getSelectedIds());
+    const selected = (manualNodes.value || []).filter((n: Node) => ids.has(n.id));
+    await exportNodes(format, selected);
+};
+
 const handleNodesMoreMenuSelect = async (key: string) => {
     if (key === 'auto-sort') {
         await handleAutoSort();
     }
     if (key === 'deduplicate') {
         await handleDeduplicate();
+    }
+    if (key === 'export-xray') {
+        await exportNodes('xray');
+    }
+    if (key === 'export-json') {
+        await exportNodes('json');
     }
     if (key === 'batch-delete') {
         handleToggleBatchDeleteMode();
@@ -504,9 +564,12 @@ useTabActionTrigger(
             :visible="isBatchDeleteMode"
             :selected-count="selectedCount"
             accent="emerald"
+            :show-export="true"
+            :batch-label="t('views.nodes.batchMode')"
             @select-all="selectAll"
             @invert-selection="invertSelection"
             @deselect-all="deselectAll"
+            @export-selected="exportSelectedNodes"
             @delete-selected="deleteSelected"
             @cancel="handleToggleBatchDeleteMode"
         />

@@ -10,4 +10,8 @@ export { parse } from './parser/index';
 export { process, handleRenaming } from './processor/index';
 export { convert } from './converter/index';
 export { normalizeProxyNode } from './parser/normalizer';
+export { parseXray, parseXrayOutbound } from './parser/xray-parser';
+export { detectFormat, detectJsonKind, isXrayStreamConfig } from './parser/format-detector';
+export { XrayConverter, RawJsonConverter } from './converter/xray';
+export * from './xhttp';
 export * from './utils';

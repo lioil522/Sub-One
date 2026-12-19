@@ -16,6 +16,7 @@ import { parseSingbox } from './singbox-parser';
 import { parseSIP008 } from './sip008-parser';
 import { parseSurge } from './surge-parser';
 import { parseNodeURI } from './uri-parsers';
+import { parseXray } from './xray-parser';
 
 /**
  * 从 INI 格式配置中提取指定 section（如 [Proxy]、[server_local]）的有效行；
@@ -190,6 +191,9 @@ export function parse(content: string): ProxyNode[] {
 
         case 'singbox':
             return parseSingbox(content).map(normalizeProxyNode);
+
+        case 'xray':
+            return parseXray(content).map(normalizeProxyNode);
 
         case 'base64': {
             try {

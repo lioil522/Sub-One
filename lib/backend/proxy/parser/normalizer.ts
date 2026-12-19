@@ -6,6 +6,13 @@
  */
 import type { NetworkType, ProxyNode } from '../types';
 import { isNotEmpty, isValidPort, normalizeReserved, parsePort, randomId } from '../utils';
+import {
+    coerceXhttpOptionValue,
+    normalizeXhttpKey,
+    parseXhttpExtra,
+    syncXhttpAliases,
+    xhttpSettingsToOpts
+} from '../xhttp';
 
 /**
  * 标准化节点对象
@@ -180,6 +187,7 @@ export function normalizeProxyNode(proxy: ProxyNode): ProxyNode {
         if (!proxy.network || proxy.network === 'tcp') {
             proxy.network = 'xhttp' as any;
         }
+        normalizeXhttpOpts(proxy);
     }
 
     // 14. 标准化 WireGuard reserved 字段
@@ -253,6 +261,65 @@ function normalizeNetwork(proxy: ProxyNode) {
             proxy.network = 'tcp';
         }
     }
+}
+
+/**
+ * 标准化 xhttp-opts：
+ * - 统一为 kebab-case 字段（Xray camelCase 与 Mihomo kebab-case 均可）
+ * - 把 _extra（URI extra JSON 或字符串）展开合并进来
+ * - 同步 reuse-settings <-> xmux、host <-> headers.Host 等别名
+ */
+function normalizeXhttpOpts(proxy: ProxyNode): void {
+    const raw = proxy['xhttp-opts'] as Record<string, any>;
+    if (!raw || typeof raw !== 'object') return;
+
+    let opts: Record<string, any> = {};
+    // 先进行一次 camelCase/xmux 归一化（保留未知字段）
+    opts = xhttpSettingsToOpts(raw);
+
+    // 展开 _extra JSON（若存在），但不得覆盖已显式设置的字段
+    const extraObj = parseXhttpExtra(proxy._extra);
+    if (extraObj) {
+        const fromExtra = xhttpSettingsToOpts(extraObj);
+        for (const [k, v] of Object.entries(fromExtra)) {
+            if (opts[k] === undefined || opts[k] === null || opts[k] === '') {
+                opts[k] = v;
+            }
+        }
+    }
+
+    // 逐字段值规范化（布尔字符串等）
+    for (const [k, v] of Object.entries(opts)) {
+        if (v === undefined || v === null) {
+            delete opts[k];
+            continue;
+        }
+        if (k === 'reuse-settings' || k === 'xmux') continue;
+        const normalizedKey = normalizeXhttpKey(k) || k;
+        opts[normalizedKey] = coerceXhttpOptionValue(normalizedKey, v);
+        if (normalizedKey !== k) delete opts[k];
+    }
+
+    // reuse-settings 子字段也做一次归一化
+    const reuse = opts['reuse-settings'] ?? opts.xmux;
+    if (reuse && typeof reuse === 'object') {
+        const normalizedReuse: Record<string, any> = {};
+        for (const [k, v] of Object.entries(reuse as Record<string, any>)) {
+            if (v === undefined || v === null) continue;
+            const nk = normalizeXhttpKey(k, 'xmux') || k;
+            normalizedReuse[nk] = v;
+        }
+        delete opts.xmux;
+        opts['reuse-settings'] = normalizedReuse;
+    }
+
+    syncXhttpAliases(opts);
+
+    // 确保基础结构存在
+    if (!opts.mode) opts.mode = 'auto';
+    if (!opts.path) opts.path = '/';
+
+    proxy['xhttp-opts'] = opts as any;
 }
 
 /**

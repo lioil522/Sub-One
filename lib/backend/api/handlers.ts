@@ -751,6 +751,61 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
             }
         }
 
+        case '/convert': {
+            if (request.method !== 'POST')
+                return new Response('Method Not Allowed', { status: 405 });
+            let body: {
+                nodes?: ProxyNode[];
+                content?: string;
+                target?: string;
+                format?: string;
+                single?: boolean;
+                outbounds?: boolean;
+                filename?: string;
+            };
+            try {
+                body = (await request.json()) as typeof body;
+            } catch {
+                return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+                    status: 400
+                });
+            }
+
+            const target = body.target || body.format || 'Xray';
+            try {
+                let nodes: ProxyNode[];
+                if (Array.isArray(body.nodes) && body.nodes.length > 0) {
+                    nodes = body.nodes;
+                } else if (typeof body.content === 'string' && body.content.trim()) {
+                    nodes = parse(body.content);
+                } else {
+                    return new Response(
+                        JSON.stringify({ error: 'Missing nodes or content' }),
+                        { status: 400 }
+                    );
+                }
+
+                const output = await convert(nodes, target, {
+                    single: body.single,
+                    outbounds: body.outbounds,
+                    filename: body.filename
+                });
+
+                const contentType = /json|clash|mihomo|yaml/i.test(target)
+                    ? 'application/json; charset=utf-8'
+                    : 'text/plain; charset=utf-8';
+                return new Response(output, {
+                    headers: { 'Content-Type': contentType }
+                });
+            } catch (e: unknown) {
+                const msg = e instanceof Error ? e.message : String(e);
+                console.error('[API Error /convert]', e);
+                return new Response(JSON.stringify({ error: msg || 'Conversion failed' }), {
+                    status: 500
+                });
+            }
+        }
+
         case '/node_count': {
             if (request.method !== 'POST')
                 return new Response('Method Not Allowed', { status: 405 });

@@ -70,6 +70,7 @@ export const PLATFORMS = [
     'Surfboard',
     'Egern',
     'URI',
+    'Xray',
     'JSON'
 ] as const;
 
@@ -119,8 +120,16 @@ export const PLATFORM_ALIASES: Record<string, string> = {
     base64: 'URI',
     v2ray: 'URI',
 
-    // JSON
-    json: 'JSON'
+    // Xray JSON
+    xray: 'Xray',
+    xrayjson: 'Xray',
+    'xray-json': 'Xray',
+    v2rayjson: 'Xray',
+
+    // JSON (原始导入配置)
+    json: 'JSON',
+    rawjson: 'JSON',
+    'raw-json': 'JSON'
 };
 
 // ============================================================================

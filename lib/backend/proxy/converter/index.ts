@@ -12,6 +12,7 @@ import { StashConverter } from './stash';
 import { SurfboardConverter } from './surfboard';
 import { SurgeConverter } from './surge';
 import { URIConverter } from './uri';
+import { RawJsonConverter, XrayConverter } from './xray';
 
 const converters: Record<string, any> = {
     URI: new URIConverter(),
@@ -26,7 +27,9 @@ const converters: Record<string, any> = {
     Shadowrocket: new ShadowrocketConverter(),
     Stash: new StashConverter(),
     Surfboard: new SurfboardConverter(),
-    Egern: new EgernConverter()
+    Egern: new EgernConverter(),
+    Xray: new XrayConverter(),
+    JSON: new RawJsonConverter()
 };
 
 /**
@@ -44,7 +47,14 @@ export async function convert(
     const target = platform.toLowerCase();
 
     let converter;
-    if (target.includes('clashmeta') || target.includes('mihomo')) {
+    if (target === 'xray' || target === 'xrayjson' || target === 'xray-json' || target === 'v2rayjson') {
+        converter = converters['Xray'];
+        // Xray 导出支持 single / outbounds 选项
+        return await converter.convert(nodes, options);
+    } else if (target === 'json' || target === 'rawjson' || target === 'raw-json') {
+        converter = converters['JSON'];
+        return await converter.convert(nodes, options);
+    } else if (target.includes('clashmeta') || target.includes('mihomo')) {
         converter = converters['ClashMeta'];
     } else if (target.includes('clash')) {
         converter = converters['Clash'];
@@ -90,5 +100,7 @@ export {
     ShadowrocketConverter,
     StashConverter,
     SurfboardConverter,
-    EgernConverter
+    EgernConverter,
+    XrayConverter,
+    RawJsonConverter
 };

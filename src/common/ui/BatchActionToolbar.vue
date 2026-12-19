@@ -8,10 +8,16 @@ const props = withDefaults(
         selectedCount: number;
         accent?: 'primary' | 'secondary' | 'emerald';
         deleteLabel?: string;
+        /** 是否显示导出按钮（导出 Xray JSON / 导出原始 JSON） */
+        showExport?: boolean;
+        /** 批量模式标题，默认显示“批量删除模式” */
+        batchLabel?: string;
     }>(),
     {
         accent: 'primary',
-        deleteLabel: undefined
+        deleteLabel: undefined,
+        showExport: false,
+        batchLabel: undefined
     }
 );
 
@@ -19,6 +25,7 @@ const emit = defineEmits<{
     (e: 'select-all'): void;
     (e: 'invert-selection'): void;
     (e: 'deselect-all'): void;
+    (e: 'export-selected', format: 'xray' | 'json'): void;
     (e: 'delete-selected'): void;
     (e: 'cancel'): void;
 }>();
@@ -74,7 +81,7 @@ const accentStyles = computed(() => styleMap[props.accent]);
                             clip-rule="evenodd"
                         />
                     </svg>
-                    {{ t('common.ui.batch.batchMode') }}
+                    {{ batchLabel || t('common.ui.batch.batchMode') }}
                     <span
                         v-if="selectedCount > 0"
                         class="ml-2 rounded-full px-3 py-1 text-xs font-bold text-white shadow-elevated-sm"
@@ -102,6 +109,22 @@ const accentStyles = computed(() => styleMap[props.accent]);
                         @click="emit('deselect-all')"
                     >
                         {{ t('common.ui.batch.clearSelection') }}
+                    </button>
+                    <button
+                        v-if="showExport"
+                        :disabled="selectedCount === 0"
+                        class="btn-modern-enhanced btn-secondary px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:py-2 sm:text-sm"
+                        @click="emit('export-selected', 'xray')"
+                    >
+                        {{ t('common.ui.batch.exportXray') }}
+                    </button>
+                    <button
+                        v-if="showExport"
+                        :disabled="selectedCount === 0"
+                        class="btn-modern-enhanced btn-secondary px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:py-2 sm:text-sm"
+                        @click="emit('export-selected', 'json')"
+                    >
+                        {{ t('common.ui.batch.exportJson') }}
                     </button>
                     <button
                         :disabled="selectedCount === 0"

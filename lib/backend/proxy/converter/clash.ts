@@ -5,6 +5,7 @@ import yaml from 'js-yaml';
 
 import type { ConvertOptions, ProxyNode } from '../types';
 import { getWireGuardAddressWithCIDR, normalizeReserved } from '../utils';
+import { filterMihomoXhttpOpts } from '../xhttp';
 import { BaseConverter } from './base';
 import { isPresent } from './utils';
 
@@ -182,15 +183,19 @@ export class ClashConverter extends BaseConverter {
                 node.network = 'xhttp';
             }
             if (node['xhttp-opts']) {
-                const xopts: any = {};
                 const rawOpts = node['xhttp-opts'] as Record<string, any>;
-                if (rawOpts.mode) xopts.mode = rawOpts.mode;
-                if (rawOpts.path) xopts.path = rawOpts.path;
-                if (rawOpts.host) xopts.host = rawOpts.host;
-                if (rawOpts.headers) xopts.headers = rawOpts.headers;
-                if (rawOpts['download-settings']) xopts['download-settings'] = rawOpts['download-settings'];
+                const xopts = filterMihomoXhttpOpts(rawOpts);
+                // 确保 host <-> headers.Host 对齐（Mihomo 期望 host）
+                if (xopts.host && !xopts.headers) {
+                    xopts.headers = { Host: xopts.host };
+                } else if (!xopts.host && xopts.headers) {
+                    const h = xopts.headers.Host ?? xopts.headers.host;
+                    if (h) xopts.host = Array.isArray(h) ? h[0] : h;
+                }
                 if (Object.keys(xopts).length > 0) {
                     node['xhttp-opts'] = xopts;
+                } else {
+                    delete node['xhttp-opts'];
                 }
             }
 

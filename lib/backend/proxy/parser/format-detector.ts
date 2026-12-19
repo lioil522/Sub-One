@@ -9,6 +9,7 @@ export type ContentFormat =
     | 'clash'
     | 'sip008'
     | 'singbox'
+    | 'xray'
     | 'uri-list'
     | 'base64'
     | 'surge'
@@ -34,15 +35,18 @@ export function detectFormat(content: string): ContentFormat {
         return 'html';
     }
 
-    // 2. SIP008 / sing-box JSON 检测
+    // 2. SIP008 / sing-box / Xray JSON 检测
     if (trimmed.startsWith('{') && trimmed.includes('"version"') && trimmed.includes('"servers"')) {
         return 'sip008';
     }
-    if (
-        (trimmed.startsWith('{') && (trimmed.includes('"outbounds"') || trimmed.includes('"endpoints"'))) ||
-        (trimmed.startsWith('[') && trimmed.includes('"type"') && trimmed.includes('"tag"'))
-    ) {
-        return 'singbox';
+
+    // JSON 内容：区分 sing-box 与 Xray-core
+    const jsonKind = detectJsonKind(trimmed);
+    if (jsonKind === 'singbox') return 'singbox';
+    if (jsonKind === 'xray') return 'xray';
+    if (jsonKind === 'unknown-json') {
+        // 未知 JSON：若含 outbounds 等结构已在上方处理；这里回退为未知
+        // 不直接返回，继续后续非 JSON 检测（虽然不太可能命中）
     }
 
     // 3. Clash YAML 检测
@@ -129,6 +133,119 @@ export function detectFormat(content: string): ContentFormat {
     }
 
     return 'unknown';
+}
+
+/** Xray / sing-box JSON 判别结果 */
+export type JsonConfigKind = 'singbox' | 'xray' | 'unknown-json' | 'not-json';
+
+/**
+ * 判断一段 JSON 文本属于 sing-box 还是 Xray-core 配置。
+ * 仅做结构判断，不抛出异常。
+ */
+export function detectJsonKind(content: string): JsonConfigKind {
+    const trimmed = content.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return 'not-json';
+    let parsed: any;
+    try {
+        parsed = JSON.parse(trimmed);
+    } catch {
+        return 'not-json';
+    }
+
+    const candidates: any[] = [];
+    if (Array.isArray(parsed)) {
+        candidates.push(...parsed);
+    } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.outbounds)) candidates.push(...parsed.outbounds);
+        if (Array.isArray(parsed.endpoints)) candidates.push(...parsed.endpoints);
+        if (typeof parsed.protocol === 'string' || parsed.settings || parsed.streamSettings) {
+            candidates.push(parsed);
+        }
+    }
+    const validCandidates = candidates.filter((c) => c && typeof c === 'object');
+    if (validCandidates.length !== candidates.length) {
+        candidates.length = 0;
+        candidates.push(...validCandidates);
+    }
+
+    // 0. sing-box endpoints（如 wireguard endpoint）仅含 type 字段也属于 sing-box
+    if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        Array.isArray(parsed.endpoints) &&
+        parsed.endpoints.some((e: any) => e && typeof e.type === 'string')
+    ) {
+        return 'singbox';
+    }
+
+    // 1. Xray 特征：protocol + (settings | streamSettings)
+    const hasXrayOutbound = candidates.some(
+        (o) => typeof o.protocol === 'string' && (o.settings || o.streamSettings || o.protocol === 'freedom')
+    );
+    // 2. sing-box 特征：type + (server | server_port | peers)
+    const hasSingboxOutbound = candidates.some(
+        (o) => typeof o.type === 'string' && (o.server || o.server_port || o.peers)
+    );
+
+    if (hasXrayOutbound && !hasSingboxOutbound) return 'xray';
+    if (hasSingboxOutbound && !hasXrayOutbound) return 'singbox';
+
+    if (hasXrayOutbound && hasSingboxOutbound) {
+        // 混合时按 Xray 优先（Xray 的 protocol+settings 判定更严格）
+        const xrayCount = candidates.filter(
+            (o) => typeof o.protocol === 'string' && (o.settings || o.streamSettings)
+        ).length;
+        const singboxCount = candidates.filter(
+            (o) => typeof o.type === 'string' && (o.server || o.server_port || o.peers)
+        ).length;
+        return xrayCount >= singboxCount ? 'xray' : 'singbox';
+    }
+
+    // 3. 顶层结构判定
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (
+            parsed.streamSettings ||
+            parsed.xhttpSettings ||
+            parsed.splithttpSettings ||
+            (Array.isArray(parsed.outbounds) && parsed.outbounds.some((o: any) => o?.protocol !== undefined))
+        ) {
+            return 'xray';
+        }
+        if (Array.isArray(parsed.outbounds) && parsed.outbounds.some((o: any) => o?.type !== undefined)) {
+            return 'singbox';
+        }
+        if (parsed.dns && Array.isArray(parsed.dns.servers) && parsed.inbounds && parsed.outbounds) {
+            return 'singbox';
+        }
+        if (parsed.inbounds && parsed.outbounds) {
+            // 默认按 outbounds 的元素特征判定
+            const first = parsed.outbounds[0];
+            if (first?.protocol) return 'xray';
+            if (first?.type) return 'singbox';
+        }
+    }
+
+    return 'unknown-json';
+}
+
+/**
+ * 判断一个解析后的对象 / 数组是否是 Xray StreamConfig 结构
+ */
+export function isXrayStreamConfig(streamSettings: any): boolean {
+    if (!streamSettings || typeof streamSettings !== 'object') return false;
+    const keys = [
+        'xhttpSettings',
+        'splithttpSettings',
+        'wsSettings',
+        'grpcSettings',
+        'realitySettings',
+        'tlsSettings',
+        'httpupgradeSettings',
+        'rawSettings',
+        'tcpSettings'
+    ];
+    return keys.some((k) => streamSettings[k] !== undefined);
 }
 
 /**
